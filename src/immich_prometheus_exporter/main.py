@@ -847,7 +847,22 @@ class PrometheusExporter:
 
         label_str = ""
         if labels:
-            label_pairs = [f'{k}="{v}"' for k, v in labels.items()]
+            # Label values are free text from Immich (user/library names,
+            # maintenance action/task). Escape them per the Prometheus text
+            # exposition format, mirroring prometheus_client (used by the
+            # serve path), so a quote, backslash, or newline in a name does
+            # not make the whole scrape unparseable.
+            def escape_label_value(value: object) -> str:
+                return (
+                    str(value)
+                    .replace("\\", "\\\\")
+                    .replace("\n", "\\n")
+                    .replace('"', '\\"')
+                )
+
+            label_pairs = [
+                f'{k}="{escape_label_value(v)}"' for k, v in labels.items()
+            ]
             label_str = "{" + ",".join(label_pairs) + "}"
 
         self.metrics.append(f"{name}{label_str} {value}")
